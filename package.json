@@ -14,11 +14,12 @@
   "files": [
     "bin/",
     "src/",
-    "template/"
+    "template/",
+    "editor-extension/"
   ],
   "scripts": {
-    "build": "bun run --cwd packages/cccdev-template-3x build && bun run copy-template",
-    "copy-template": "rm -rf template/3x && mkdir -p template/3x && cp -r packages/cccdev-template-3x/template/* template/3x/",
+    "build": "bun run --cwd packages/cccdev-ui build && bun run copy-template",
+    "copy-template": "rm -rf template && mkdir -p template/3x template/2x && cp -r packages/cccdev-ui/template/* template/3x/ && cp -r packages/cccdev-ui/template/devtools template/2x/",
     "fmt": "oxfmt",
     "fmt:check": "oxfmt --check",
     "lint": "oxlint",

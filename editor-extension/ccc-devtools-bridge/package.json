@@ -1,0 +1,7 @@
+{
+  "name": "ccc-devtools-bridge",
+  "version": "0.1.0",
+  "description": "Companion for ccc-devtools: resolves asset uuid -> db:// path for the browser preview (localhost only).",
+  "author": "ccc-devtools fork",
+  "main": "main.js"
+}

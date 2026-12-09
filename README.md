@@ -82,7 +82,7 @@ ccc-devtools/
 ├── template/                       # 构建产物 (gitignored, 发布时打入包)
 │   └── 3x/
 ├── packages/
-│   └── cccdev-template-3x/          # CC 3.x 模板源码 (private, 不发布)
+│   └── cccdev-ui/                   # UI 源码，2.x + 3.x 共用 (adapter/2x, adapter/3x) (private, 不发布)
 │       ├── src/                    # Preact 源码
 │       ├── template/               # vite 构建输出
 │       └── vite.config.ts          # IIFE 构建配置
@@ -91,7 +91,7 @@ ccc-devtools/
 ### 安装依赖
 
 ```bash
-cd packages/cccdev-template-3x && bun install
+cd packages/cccdev-ui && bun install
 ```
 
 ### 常用脚本

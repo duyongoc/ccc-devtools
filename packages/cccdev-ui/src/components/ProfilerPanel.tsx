@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useSignal } from '@preact/signals';
 import { profilerOpen } from '../store';
-import { cc } from '../engine';
+import { cc } from '../adapter';
 
 interface StatItem {
   key: string;

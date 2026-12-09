@@ -8,18 +8,28 @@ import {
   updateTick,
   type TreeNode,
 } from '../store';
-import { isReady, getScene, resolveNodeByPath } from '../engine';
+import {
+  isReady,
+  getScene,
+  getChildren,
+  getNodeId,
+  isInternalNode,
+  resolveNodeByPath,
+} from '../adapter';
+import { restoreState } from '../persist';
 
 // ── 构建树数据 ─────────────────────────────────────────────
 function buildTree(children: any[], path: string[]): TreeNode[] {
   const result: TreeNode[] = [];
   for (const ccNode of children) {
-    const childPath = [...path, ccNode.uuid];
+    if (isInternalNode(ccNode)) continue; // nodes created by the devtools itself
+    const id = getNodeId(ccNode);
+    const childPath = [...path, id];
     const node: TreeNode = {
-      uuid: ccNode.uuid,
+      uuid: id,
       name: ccNode.name,
       active: ccNode.activeInHierarchy,
-      children: ccNode.children?.length > 0 ? buildTree(ccNode.children, childPath) : [],
+      children: buildTree(getChildren(ccNode), childPath),
       path: childPath,
     };
     result.push(node);
@@ -93,7 +103,7 @@ function HighlightText({ text, query }: { text: string; query: string }) {
 // ── 搜索结果行（支持展开/折叠子节点）─────────────────────
 function SearchResultItem({ node, query }: { node: TreeNode; query: string }) {
   const expanded = useComputed(() => expandedUuids.value.has(node.uuid));
-  const isSelected = useComputed(() => selectedNode.value?.uuid === node.uuid);
+  const isSelected = useComputed(() => !!selectedNode.value && getNodeId(selectedNode.value) === node.uuid);
   const hasChildren = node.children.length > 0;
 
   const handleClick = useCallback(() => {
@@ -149,7 +159,7 @@ interface TreeNodeItemProps {
 
 function TreeNodeItem({ node, depth }: TreeNodeItemProps) {
   const expanded = useComputed(() => expandedUuids.value.has(node.uuid));
-  const isSelected = useComputed(() => selectedNode.value?.uuid === node.uuid);
+  const isSelected = useComputed(() => !!selectedNode.value && getNodeId(selectedNode.value) === node.uuid);
   const hasChildren = node.children.length > 0;
 
   const handleClick = useCallback(
@@ -222,32 +232,15 @@ export function TreePanel() {
   }, [query.value]);
 
   useEffect(() => {
-    let rafId: number;
-    let started = false;
-
-    function refreshTree() {
-      if (isReady()) {
-        if (!started) {
-          started = true;
-          initialized.value = true;
-        }
-        treeData.value = buildTree(getScene().children, []);
-        updateTick.value = -updateTick.value;
-      }
-      rafId = requestAnimationFrame(refreshTree);
-    }
-
-    const pollId = setInterval(() => {
-      if (isReady()) {
-        clearInterval(pollId);
-        rafId = requestAnimationFrame(refreshTree);
-      }
-    }, 500);
-
-    return () => {
-      clearInterval(pollId);
-      cancelAnimationFrame(rafId);
-    };
+    // Throttled (not per-frame): rebuilding the whole tree every frame is too heavy for a real game.
+    const id = setInterval(() => {
+      if (!isReady()) return;
+      initialized.value = true;
+      treeData.value = buildTree(getChildren(getScene()), []);
+      restoreState(getNodeId(getScene()));
+      updateTick.value = -updateTick.value;
+    }, 250);
+    return () => clearInterval(id);
   }, []);
 
   const handleSearchInput = useCallback((e: Event) => {
@@ -263,7 +256,7 @@ export function TreePanel() {
     if (!selected) return;
 
     // 在树中找到选中节点的 path，展开所有祖先
-    const path: string[] | undefined = findPathInTree(treeData.value, selected.uuid);
+    const path: string[] | undefined = findPathInTree(treeData.value, getNodeId(selected));
     if (path && path.length > 1) {
       const next = new Set(expandedUuids.value);
       // 展开除最后一个（自身）之外的所有祖先
@@ -291,7 +284,7 @@ export function TreePanel() {
 
   return (
     <div class="tree-panel">
-      <div class="panel-header">节点树</div>
+      <div class="panel-header">Node Tree</div>
 
       {/* 搜索栏 */}
       <div class="tree-search-bar">
@@ -300,35 +293,41 @@ export function TreePanel() {
           ref={inputRef}
           class="tree-search-input"
           type="text"
-          placeholder="搜索节点…"
+          placeholder="Search node…"
           value={searchQuery.value}
           onInput={handleSearchInput}
           onKeyDown={handleKeyDown}
         />
         {query.value && (
-          <button class="tree-search-clear" onClick={clearAndLocate} title="清空">
+          <button class="tree-search-clear" onClick={clearAndLocate} title="Clear">
             ✕
           </button>
         )}
       </div>
 
-      <div class="tree-scroll">
+      <div
+        class="tree-scroll"
+        onClick={(e) => {
+          // click on empty space below the rows = deselect (like Unity's Hierarchy)
+          if (e.target === e.currentTarget) selectedNode.value = null;
+        }}
+      >
         {!initialized.value ? (
-          <div class="tree-empty">等待引擎初始化…</div>
+          <div class="tree-empty">Waiting for engine…</div>
         ) : searchResults.value !== null ? (
           // 搜索模式：扁平结果列表
           searchResults.value.length === 0 ? (
-            <div class="tree-empty">未找到匹配节点</div>
+            <div class="tree-empty">No matching node</div>
           ) : (
             <>
-              <div class="tree-search-count">{searchResults.value.length} 个结果</div>
+              <div class="tree-search-count">{searchResults.value.length} results</div>
               {searchResults.value.map(({ node }) => (
                 <SearchResultItem key={node.uuid} node={node} query={query.value} />
               ))}
             </>
           )
         ) : treeData.value.length === 0 ? (
-          <div class="tree-empty">场景为空</div>
+          <div class="tree-empty">Scene is empty</div>
         ) : (
           // 正常树模式
           treeData.value.map((node) => <TreeNodeItem key={node.uuid} node={node} depth={0} />)

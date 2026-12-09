@@ -1,25 +1,37 @@
 import { useRef, useEffect } from 'preact/hooks';
-import { cc } from '../engine';
+import { useSignal } from '@preact/signals';
+import { isColor, colorToHex, hexToColor } from '../adapter';
 
 interface PropItemProps {
   model: any;
   propName: string;
   propKey: string;
+  readonly?: boolean;
+  copy?: boolean;
 }
 
 function getPropType(value: any): string {
   if (value === null || value === undefined) return 'unknown';
+  if (isColor(value)) return 'cc.Color';
   if (typeof value === 'object' && value.__classname__) return value.__classname__;
   return typeof value;
 }
 
-function colorToHex(color: any): string {
-  const hex = color.toHEX() as string;
-  return `#${hex}`;
-}
-
-function hexToColor(hex: string): any {
-  return new (cc().Color)().fromHEX(hex);
+/** Short readable text for object values the panel cannot edit (nodes, assets, vectors, arrays). */
+function describeValue(v: any): string {
+  if (v === null) return 'null';
+  if (v === undefined) return 'undefined';
+  if (Array.isArray(v)) return `Array(${v.length})`;
+  if (typeof v === 'function') return 'function';
+  if (typeof v !== 'object') return String(v);
+  const cn = v.__classname__ || v.constructor?.name || 'Object';
+  if (typeof v.name === 'string') return `${cn} "${v.name}"`; // Node, Component, Asset
+  const f = (n: number) => parseFloat(n.toFixed(2));
+  if (typeof v.x === 'number' && typeof v.y === 'number') {
+    return `(${f(v.x)}, ${f(v.y)}${typeof v.z === 'number' ? `, ${f(v.z)}` : ''})`;
+  }
+  if (typeof v.width === 'number' && typeof v.height === 'number') return `${f(v.width)}×${f(v.height)}`;
+  return cn;
 }
 
 function formatNum(v: number): string {
@@ -81,9 +93,46 @@ function StringInput({ model, propKey }: { model: any; propKey: string }) {
   );
 }
 
-export function PropItem({ model, propName, propKey }: PropItemProps) {
+/** Info row: selectable text (+ optional copy button). */
+function InfoText({ value, copy }: { value: any; copy?: boolean }) {
+  const text = value === undefined || value === null ? '' : typeof value === 'object' ? describeValue(value) : String(value);
+  const done = useSignal(false);
+  return (
+    <div class="prop-info">
+      <span class={`prop-info-text${text.startsWith('⚠') ? ' warn' : ''}`} title={text}>
+        {text || '—'}
+      </span>
+      {copy && text && (
+        <button
+          class="icon-btn"
+          title="Copy"
+          onClick={() => {
+            navigator.clipboard?.writeText(text);
+            done.value = true;
+            setTimeout(() => (done.value = false), 800);
+          }}
+        >
+          {done.value ? '✓' : '⧉'}
+        </button>
+      )}
+    </div>
+  );
+}
+
+export function PropItem({ model, propName, propKey, readonly, copy }: PropItemProps) {
   const value = model[propKey];
   const type = getPropType(value);
+
+  if (readonly) {
+    return (
+      <div class="prop-row">
+        <span class="prop-name">{propName}</span>
+        <div class="prop-value">
+          <InfoText value={value} copy={copy} />
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div class="prop-row">
@@ -112,7 +161,7 @@ export function PropItem({ model, propName, propKey }: PropItemProps) {
           />
         )}
         {!['number', 'string', 'boolean', 'cc.Color'].includes(type) && (
-          <span class="prop-unknown">{String(value)}</span>
+          <span class="prop-unknown">{describeValue(value)}</span>
         )}
       </div>
     </div>

@@ -1,7 +1,6 @@
 import { useSignal } from '@preact/signals';
 import { PropItem } from './PropItem';
-import { getComponentViewModel } from '../models/ComponentModels';
-import { outputToConsole } from '../engine';
+import { getComponentViewModel, outputToConsole } from '../adapter';
 
 interface ComponentPanelProps {
   name: string;
@@ -34,7 +33,7 @@ export function ComponentPanel({ name, component, updateKey: _updateKey }: Compo
         <span class="comp-arrow">{collapsed.value ? '›' : '⌄'}</span>
         <button
           class="icon-btn"
-          title="输出到控制台"
+          title="Log to console (window.tempN)"
           onClick={(e) => {
             e.stopPropagation();
             outputToConsole(component);
@@ -46,11 +45,18 @@ export function ComponentPanel({ name, component, updateKey: _updateKey }: Compo
       {!collapsed.value && model && (
         <div class="comp-props">
           {model.props.map((prop) => (
-            <PropItem key={prop.key} model={model} propName={prop.name} propKey={prop.key} />
+            <PropItem
+              key={prop.key}
+              model={model}
+              propName={prop.name}
+              propKey={prop.key}
+              readonly={prop.readonly}
+              copy={prop.copy}
+            />
           ))}
         </div>
       )}
-      {!collapsed.value && !model && <div class="comp-empty">（无可编辑属性）</div>}
+      {!collapsed.value && !model && <div class="comp-empty">(no editable properties)</div>}
     </div>
   );
 }

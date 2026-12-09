@@ -1,9 +1,11 @@
 import { useEffect, useRef } from 'preact/hooks';
 import { useComputed, useSignal } from '@preact/signals';
-import { devtoolsOpen, profilerOpen } from '../store';
+import { activeTab, devtoolsOpen, profilerOpen } from '../store';
+import { layoutChanged, supportsAssets } from '../adapter';
+import { AssetsPanel } from './AssetsPanel';
 import { TreePanel } from './TreePanel';
-import { PropPanel } from './PropPanel';
 import { ProfilerPanel } from './ProfilerPanel';
+import { PropPanel } from './PropPanel';
 
 const MIN_WIDTH = 240;
 const MAX_WIDTH = 600;
@@ -22,12 +24,14 @@ function getToolbarHeight(): number {
 /** 将游戏内容区向左推开，避免面板遮挡 */
 function pushGameCanvas(width: number) {
   const content = document.getElementById('content');
-  if (content) content.style.paddingRight = `${width + 16}px`; // 面板宽 + 两侧间距
+  if (content) content.style.paddingRight = `${width + 16}px`; // panel width + margins
+  layoutChanged(); // engine caches the canvas rect for touch coordinates
 }
 
 function restoreGameCanvas() {
   const content = document.getElementById('content');
   if (content) content.style.paddingRight = '';
+  layoutChanged();
 }
 
 function ToggleButton({ toolbarH }: { toolbarH: number }) {
@@ -39,7 +43,7 @@ function ToggleButton({ toolbarH }: { toolbarH: number }) {
       onClick={() => {
         devtoolsOpen.value = !devtoolsOpen.value;
       }}
-      title={active ? '关闭 DevTools' : '打开 DevTools'}
+      title={active ? 'Close DevTools' : 'Open DevTools'}
     >
       <svg
         width="16"
@@ -72,6 +76,17 @@ export function App() {
   const panelRef = useRef<HTMLDivElement>(null);
   const handleRef = useRef<HTMLDivElement>(null);
   const toolbarH = useSignal(getToolbarHeight());
+  // The adapter only exists once the engine has loaded: poll until we know whether Assets is supported.
+  const hasAssets = useSignal(false);
+  useEffect(() => {
+    const id = setInterval(() => {
+      if (supportsAssets()) {
+        hasAssets.value = true;
+        clearInterval(id);
+      }
+    }, 500);
+    return () => clearInterval(id);
+  }, []);
 
   // 向外暴露 toggle，供 toolbar 按钮调用
   (window as any).__ccDevToolsToggle = () => {
@@ -188,7 +203,7 @@ export function App() {
     <>
       <ToggleButton toolbarH={toolbarH.value} />
       <div id="cc-devtools" ref={panelRef} style={{ top, height }}>
-        <div id="cc-devtools-resize" ref={handleRef} title="拖拽调整面板宽度" />
+        <div id="cc-devtools-resize" ref={handleRef} title="Drag to resize" />
         <a
           class="ccdev-github"
           href="https://github.com/potato47/ccc-devtools"
@@ -199,8 +214,24 @@ export function App() {
             <path d="M12 0C5.37 0 0 5.37 0 12c0 5.31 3.435 9.795 8.205 11.385.6.105.825-.255.825-.57 0-.285-.015-1.23-.015-2.235-3.015.555-3.795-.735-4.035-1.41-.135-.345-.72-1.41-1.23-1.695-.42-.225-1.02-.78-.015-.795.945-.015 1.62.87 1.845 1.23 1.08 1.815 2.805 1.305 3.495.99.105-.78.42-1.305.765-1.605-2.67-.3-5.46-1.335-5.46-5.925 0-1.305.465-2.385 1.23-3.225-.12-.3-.54-1.53.12-3.18 0 0 1.005-.315 3.3 1.23.96-.27 1.98-.405 3-.405s2.04.135 3 .405c2.295-1.56 3.3-1.23 3.3-1.23.66 1.65.24 2.88.12 3.18.765.84 1.23 1.905 1.23 3.225 0 4.605-2.805 5.625-5.475 5.925.435.375.81 1.095.81 2.22 0 1.605-.015 2.895-.015 3.3 0 .315.225.69.825.57A12.02 12.02 0 0 0 24 12c0-6.63-5.37-12-12-12z" />
           </svg>
         </a>
-        <TreePanel />
-        <PropPanel />
+        <div class="ccdev-tabs">
+          <button class={activeTab.value === 'nodes' ? 'active' : ''} onClick={() => (activeTab.value = 'nodes')}>
+            Nodes
+          </button>
+          {hasAssets.value && (
+            <button class={activeTab.value === 'assets' ? 'active' : ''} onClick={() => (activeTab.value = 'assets')}>
+              Assets
+            </button>
+          )}
+        </div>
+        {activeTab.value === 'assets' && hasAssets.value ? (
+          <AssetsPanel />
+        ) : (
+          <>
+            <TreePanel />
+            <PropPanel />
+          </>
+        )}
       </div>
       <ProfilerPanel />
     </>

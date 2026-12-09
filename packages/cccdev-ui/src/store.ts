@@ -9,8 +9,11 @@ export const updateTick = signal<number>(1);
 /** DevTools 面板是否展开 */
 export const devtoolsOpen = signal<boolean>(!!localStorage.getItem('cc_devtools_show'));
 
-/** Profiler 浮窗是否展开 */
+/** Profiler floating panel (3.x toolbar button; reads cc.profiler.stats) */
 export const profilerOpen = signal<boolean>(false);
+
+/** Keep the selected node outlined in the game view (adapters with persistentHighlight) */
+export const highlightEnabled = signal<boolean>(true);
 
 /** 节点树数据（每帧重建） */
 export interface TreeNode {
@@ -21,6 +24,11 @@ export interface TreeNode {
   path: string[];
 }
 export const treeData = signal<TreeNode[]>([]);
+
+/** Active devtools tab */
+export type Tab = 'nodes' | 'assets';
+export const activeTab = signal<Tab>(localStorage.getItem('cc_devtools_tab') === 'assets' ? 'assets' : 'nodes');
+activeTab.subscribe((t) => localStorage.setItem('cc_devtools_tab', t));
 
 /** 已展开节点的 uuid 集合 */
 export const expandedUuids = signal<Set<string>>(new Set());

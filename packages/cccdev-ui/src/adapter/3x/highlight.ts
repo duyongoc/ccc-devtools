@@ -1,39 +1,7 @@
-/** 获取 Cocos 引擎全局对象 */
-export const cc = (): any => (window as any)['cc'];
-
-export const getScene = (): any => cc()?.director?.getScene();
-
-export const isReady = (): boolean => !!cc() && !!getScene();
-
-export const isValid = (node: any): boolean => !!node && cc()?.isValid(node);
-
-export const getComponents = (ccNode: any): Array<{ name: string; target: any }> =>
-  (ccNode?.components ?? []).map((c: any) => ({ name: c.__classname__ as string, target: c }));
-
-export const getSceneChildren = (): any[] => getScene()?.children ?? [];
-
-export const getChildByUuid = (node: any, uuid: string): any => node?.getChildByUuid(uuid) ?? null;
-
-/** 沿 uuid 路径从场景根查找节点 */
-export const resolveNodeByPath = (path: string[]): any => {
-  let node: any = getScene();
-  for (const uuid of path) {
-    node = getChildByUuid(node, uuid);
-    if (!node) return null;
-  }
-  return node;
-};
-
-/** 将节点/组件输出到 window.temp1、temp2... 方便控制台操作 */
-export const outputToConsole = (target: any): void => {
-  let i = 1;
-  while ((window as any)['temp' + i] !== undefined) i++;
-  (window as any)['temp' + i] = target;
-  console.log('temp' + i, target);
-};
+import { cc } from '../cc';
 
 /** 在场景中高亮绘制节点包围盒，2s 后自动销毁 */
-export const drawNodeRect = (target: any): void => {
+export const flashNode = (target: any): void => {
   const c = cc();
   if (!c) return;
   let rect: any;
@@ -46,7 +14,7 @@ export const drawNodeRect = (target: any): void => {
     rect = c.rect(worldPos.x, worldPos.y, 0, 0);
   }
   const canvasNode = new c.Node('__DevTools_Highlight__');
-  const scene = getScene();
+  const scene = c.director.getScene();
   scene.addChild(canvasNode);
   canvasNode.addComponent(c.Canvas);
   const bgNode = new c.Node();
