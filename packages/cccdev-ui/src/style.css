@@ -570,6 +570,15 @@ input[type='number'] {
   color: var(--accent-light);
   border-bottom-color: var(--accent);
 }
+.ccdev-tabs button.ccdev-tab-action {
+  margin-left: auto;
+  padding: 4px 6px;
+  text-transform: none;
+  letter-spacing: 0;
+}
+.ccdev-tabs button.ccdev-tab-action:hover {
+  color: #ff8a80;
+}
 
 /* ── Assets tab ── */
 .assets-panel {

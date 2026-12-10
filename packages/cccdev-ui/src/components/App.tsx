@@ -34,6 +34,26 @@ function restoreGameCanvas() {
   layoutChanged();
 }
 
+/** Devtools' own preferences (panel width, tab, tree state) survive a game-storage wipe. */
+const OWN_KEY_PREFIX = 'cc_devtools_';
+
+/** Wipe the game's localStorage (save data, flags, ...) and reload — upstream issue #26. */
+function clearGameStorage() {
+  const keys: string[] = [];
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && !k.startsWith(OWN_KEY_PREFIX)) keys.push(k);
+  }
+  if (keys.length === 0) {
+    window.alert('localStorage has no game keys to clear.');
+    return;
+  }
+  const preview = keys.slice(0, 8).join('\n') + (keys.length > 8 ? `\n… +${keys.length - 8} more` : '');
+  if (!window.confirm(`Delete ${keys.length} localStorage key(s) and reload?\n\n${preview}`)) return;
+  for (const k of keys) localStorage.removeItem(k);
+  location.reload();
+}
+
 function ToggleButton({ toolbarH }: { toolbarH: number }) {
   const active = devtoolsOpen.value;
   return (
@@ -223,6 +243,13 @@ export function App() {
               Assets
             </button>
           )}
+          <button
+            class="ccdev-tab-action"
+            title="Clear the game's localStorage (keeps DevTools settings) and reload"
+            onClick={clearGameStorage}
+          >
+            Clear storage
+          </button>
         </div>
         {activeTab.value === 'assets' && hasAssets.value ? (
           <AssetsPanel />

@@ -1,4 +1,4 @@
-import { cpSync, existsSync, readdirSync, rmSync } from 'fs';
+import { cpSync, existsSync, readFileSync, readdirSync, rmSync } from 'fs';
 import { join } from 'path';
 import { homedir } from 'os';
 
@@ -14,30 +14,67 @@ export const ROOT_LINE = 'div#cc-devtools-root';
 const ASSET_BASE = `app/editor/static/preview-templates/${DEST_DIR}/assets`;
 export const BACKUP_SUFFIX = '.cccdev-backup';
 
-/** Candidate `preview-templates` folders for a given 2.x version (best effort, first existing wins). */
-export function candidateEditorDirs(version?: string): string[] {
-  const out: string[] = [];
-  const macRoots = ['/Applications/Cocos/Creator', join(homedir(), 'Applications/Cocos/Creator')];
-  const winRoots = ['C:\\CocosDashboard\\resources\\.editors\\Creator', 'D:\\CocosDashboard\\resources\\.editors\\Creator'];
-
-  for (const r of macRoots) {
-    for (const ver of versionsIn(r, version)) {
-      out.push(join(r, ver, 'CocosCreator.app/Contents/Resources/static/preview-templates'));
-    }
+const subdirs = (dir: string, re?: RegExp): string[] => {
+  try {
+    return readdirSync(dir, { withFileTypes: true })
+      .filter((d) => d.isDirectory() && (!re || re.test(d.name)))
+      .map((d) => join(dir, d.name));
+  } catch {
+    return [];
   }
-  for (const r of winRoots) {
-    for (const ver of versionsIn(r, version)) {
-      out.push(join(r, ver, 'resources/static/preview-templates'));
+};
+
+/**
+ * Every place a 2.x editor's `Resources` folder may live (Dashboard-managed and standalone installs).
+ * Windows: Dashboard 1.x keeps editors in `<CocosDashboard_x>\resources\.editors\Creator\<ver>`,
+ * Dashboard 2.x in `C:\ProgramData\cocos\editors\Creator\<ver>`, the standalone installer in
+ * `<drive>\CocosCreator*` or `Program Files\CocosCreator*` (upstream issue #44). A custom install
+ * folder set in the Dashboard cannot be guessed: use `--editor-path`.
+ */
+export function editorResourceDirs(platform: string = process.platform, winDrives?: string[]): string[] {
+  const out: string[] = [];
+  if (platform === 'win32') {
+    const drives = winDrives ?? 'CDEFG'.split('').map((d) => `${d}:\\`).filter((d) => existsSync(d));
+    for (const drive of drives) {
+      for (const dash of subdirs(drive, /^CocosDashboard/i)) {
+        for (const ed of subdirs(join(dash, 'resources', '.editors', 'Creator'))) out.push(join(ed, 'resources'));
+      }
+      for (const ed of subdirs(join(drive, 'ProgramData', 'cocos', 'editors', 'Creator'))) out.push(join(ed, 'resources'));
+      for (const base of [drive, join(drive, 'Program Files'), join(drive, 'Program Files (x86)')]) {
+        for (const ed of subdirs(base, /^CocosCreator/i)) out.push(join(ed, 'resources'));
+      }
     }
+  } else {
+    for (const root of ['/Applications/Cocos/Creator', join(homedir(), 'Applications/Cocos/Creator')]) {
+      for (const ed of subdirs(root)) out.push(join(ed, 'CocosCreator.app/Contents/Resources'));
+    }
+    // standalone installs: /Applications/CocosCreator.app, /Applications/CocosCreator_2.4.15.app, ...
+    for (const app of subdirs('/Applications', /^CocosCreator.*\.app$/i)) out.push(join(app, 'Contents/Resources'));
   }
   return out;
 }
 
-function versionsIn(root: string, wanted?: string): string[] {
-  if (!existsSync(root)) return [];
-  const all = readdirSync(root).filter((d) => /^2\./.test(d));
-  if (wanted && all.includes(wanted)) return [wanted];
-  return all.sort().reverse(); // newest first
+/** Engine version bundled with an editor install (`<Resources>/engine/package.json`), if readable. */
+function editorEngineVersion(resourcesDir: string): string | null {
+  try {
+    return String(JSON.parse(readFileSync(join(resourcesDir, 'engine', 'package.json'), 'utf8')).version);
+  } catch {
+    return null;
+  }
+}
+
+const cmpVersionDesc = (a: string, b: string) => b.localeCompare(a, undefined, { numeric: true });
+
+/**
+ * Candidate `preview-templates` folders of installed 2.x editors: the exact `version` first, then the
+ * other 2.x installs newest first (first one with an index.jade wins).
+ */
+export function candidateEditorDirs(version?: string, resourceDirs: string[] = editorResourceDirs()): string[] {
+  const found = resourceDirs
+    .map((res) => ({ res, ver: editorEngineVersion(res) }))
+    .filter((e): e is { res: string; ver: string } => !!e.ver && /^2\./.test(e.ver))
+    .sort((a, b) => (a.ver === version ? -1 : b.ver === version ? 1 : cmpVersionDesc(a.ver, b.ver)));
+  return [...new Set(found.map((e) => join(e.res, 'static', 'preview-templates')))];
 }
 
 export function findEditorDir(version?: string): string | null {

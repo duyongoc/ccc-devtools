@@ -90,6 +90,8 @@ function editorDirOrExit(version: string | undefined, explicit?: string): string
     log.error('找不到 Cocos Creator 2.x 编辑器的 static/preview-templates 目录');
     log.dim('  请用 --editor-path 指定，例如（macOS）:');
     log.dim('  /Applications/Cocos/Creator/2.4.15/CocosCreator.app/Contents/Resources/static/preview-templates');
+    log.dim('  Windows 例如:');
+    log.dim('  C:\\ProgramData\\cocos\\editors\\Creator\\2.4.15\\resources\\static\\preview-templates');
     const tried = candidateEditorDirs(version);
     if (tried.length) log.dim(`  已尝试: ${tried.join(', ')}`);
     process.exit(1);

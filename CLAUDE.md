@@ -49,7 +49,7 @@ bun run build && npm publish
 - `cli.ts` — parseArgs router, dispatches `init` command
 - `commands/init.ts` — detects CC project via `detect.ts`, resolves template from own package dir (`import.meta.dir`). **3.x**: copies into the project's `preview-template/`. **2.x**: machine-level install into the editor's `static/preview-templates` (patches `index.jade`, copies assets to `ccc-devtools/`; idempotent). `uninstall` (2.x) reverts it.
 - `utils/detect.ts` — 2.x = root `project.json` with `version` 2.x.y (2.x also has `settings/`, so it is checked first); 3.x = `package.json` with a `creator` section
-- `utils/editor2x.ts` — locate the 2.x editor folder (macOS/Windows candidates or `--editor-path`), `patchJade` / `unpatchJade`
+- `utils/editor2x.ts` — locate the 2.x editor folder (`--editor-path`, else scan installs: macOS `/Applications/Cocos/Creator/<v>` + standalone `/Applications/CocosCreator*.app`; Windows `<drive>\CocosDashboard*\resources\.editors\Creator\<v>`, `<drive>\ProgramData\cocos\editors\Creator\<v>`, standalone `<drive>\[Program Files\]CocosCreator*`; each install identified by `<Resources>/engine/package.json` version, exact match first, then newest 2.x), `patchJade` / `unpatchJade`
 - `utils/logger.ts` — ANSI-colored console output
 
 ### Devtools UI (`packages/cccdev-ui/src/`)
@@ -75,6 +75,7 @@ bun run build && npm publish
 
 - Panel open/close state persisted to `localStorage` (`cc_devtools_show`)
 - Panel width persisted to `localStorage` (`cc_devtools_width`)
+- **Clear storage** button (tab bar, upstream #26): confirm → removes every localStorage key except `cc_devtools_*` (game saves/flags) → reload. Any new devtools key must use the `cc_devtools_` prefix to survive it.
 - Tree data rebuilt every frame via `requestAnimationFrame` loop
 - Property inputs are uncontrolled with ref-based external sync (only syncs when not focused, to avoid disrupting user input)
 - During drag-resize, `pointer-events: none` is set on `#content` to prevent canvas from swallowing mouse events
