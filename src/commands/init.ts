@@ -49,7 +49,9 @@ export async function init(opts: InitOptions) {
     process.exit(1);
   }
 
-  log.info(`检测到 Cocos Creator ${project.engineMajor}.x 项目${project.version ? ` (${project.version})` : ''}`);
+  log.info(
+    `检测到 Cocos Creator ${project.engineMajor}.x 项目${project.version ? ` (${project.version})` : ''}`,
+  );
   console.log();
 
   const templateDir = templateDirFor(project.engineMajor);
@@ -89,9 +91,13 @@ function editorDirOrExit(version: string | undefined, explicit?: string): string
   if (!dir || !existsSync(join(dir, 'index.jade'))) {
     log.error('找不到 Cocos Creator 2.x 编辑器的 static/preview-templates 目录');
     log.dim('  请用 --editor-path 指定，例如（macOS）:');
-    log.dim('  /Applications/Cocos/Creator/2.4.15/CocosCreator.app/Contents/Resources/static/preview-templates');
+    log.dim(
+      '  /Applications/Cocos/Creator/2.4.15/CocosCreator.app/Contents/Resources/static/preview-templates',
+    );
     log.dim('  Windows 例如:');
-    log.dim('  C:\\ProgramData\\cocos\\editors\\Creator\\2.4.15\\resources\\static\\preview-templates');
+    log.dim(
+      '  C:\\ProgramData\\cocos\\editors\\Creator\\2.4.15\\resources\\static\\preview-templates',
+    );
     const tried = candidateEditorDirs(version);
     if (tried.length) log.dim(`  已尝试: ${tried.join(', ')}`);
     process.exit(1);
@@ -124,8 +130,15 @@ function installEditor2x(templateDir: string, version: string | undefined, opts:
 
   console.log();
   log.success(`已安装到编辑器: ${dir}`);
-  log.dim(changed ? `  index.jade 已修补（备份: index.jade${BACKUP_SUFFIX}）` : '  index.jade 已是修补状态，仅更新了资源');
-  if (bridge) log.dim(`  伴生扩展 (uuid → 资源路径): ${bridge}\n  需要重启 Cocos Creator 编辑器后生效；不装也能用，只是看不到完整资源路径。`);
+  log.dim(
+    changed
+      ? `  index.jade 已修补（备份: index.jade${BACKUP_SUFFIX}）`
+      : '  index.jade 已是修补状态，仅更新了资源',
+  );
+  if (bridge)
+    log.dim(
+      `  伴生扩展 (uuid → 路径 + 外部修改自动刷新/重载场景 + 构建体积报告): ${bridge}\n  需要重启 Cocos Creator 编辑器后生效；不装也能用，只是缺少上述编辑器增强能力。`,
+    );
   log.dim('  这是编辑器级安装：对本机所有 2.x 项目生效，不进入 git。重新打开浏览器预览即可。');
 }
 
@@ -142,5 +155,7 @@ export async function uninstall(opts: InitOptions) {
   if (changed) writeFileSync(jade, out);
   rmSync(join(dir, DEST_DIR), { recursive: true, force: true });
   const hadBridge = uninstallBridge();
-  log.success(`已从编辑器移除 devtools: ${dir}${hadBridge ? '（含伴生扩展，重启编辑器后生效）' : ''}`);
+  log.success(
+    `已从编辑器移除 devtools: ${dir}${hadBridge ? '（含伴生扩展，重启编辑器后生效）' : ''}`,
+  );
 }

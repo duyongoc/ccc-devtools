@@ -1,7 +1,17 @@
 {
   "name": "ccc-devtools-bridge",
-  "version": "0.1.0",
-  "description": "Companion for ccc-devtools: resolves asset uuid -> db:// path for the browser preview (localhost only).",
+  "version": "0.3.0",
+  "description": "Companion for ccc-devtools: uuid -> path bridge, recursive AssetDB & scene/prefab auto-reload with dirty prompt, and post-build gradlew fix + asset size report (localhost only).",
   "author": "ccc-devtools fork",
-  "main": "main.js"
+  "main": "main.js",
+  "main-menu": {
+    "Extension/CCC Devtools/Refresh Assets & Reload Scene": {
+      "message": "ccc-devtools-bridge:refresh-and-reload",
+      "accelerator": "CmdOrCtrl+Shift+R"
+    },
+    "Extension/CCC Devtools/Toggle Auto Reload": {
+      "message": "ccc-devtools-bridge:toggle-auto-reload"
+    }
+  },
+  "scene-script": "scene-walker.js"
 }
